@@ -16,17 +16,17 @@
 <meta property="og:type"        content="website">
 <meta property="og:title"       content="🍼 꿀복이 아기맞이 준비물">
 <meta property="og:description" content="꿀복이를 기다리며 함께 준비해요 🤰✨">
-<meta property="og:image"       content="https://YOUR_GITHUB_USERNAME.github.io/YOUR_REPO_NAME/thumbnail.jpg">
+<meta property="og:image"       content="https://taehodook.github.io/baby_ready//thumbnail.jpg">
 <meta property="og:image:width"  content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:url"         content="https://YOUR_GITHUB_USERNAME.github.io/YOUR_REPO_NAME/">
+<meta property="og:url"         content="https://taehodook.github.io/baby_ready//">
 <meta property="og:locale"      content="ko_KR">
 
 <!-- 카카오톡 전용 -->
 <meta name="twitter:card"        content="summary_large_image">
 <meta name="twitter:title"       content="🍼 꿀복이 아기맞이 준비물">
 <meta name="twitter:description" content="꿀복이를 기다리며 함께 준비해요 🤰✨">
-<meta name="twitter:image"       content="https://YOUR_GITHUB_USERNAME.github.io/YOUR_REPO_NAME/thumbnail.jpg">
+<meta name="twitter:image"       content="https://taehodook.github.io/baby_ready//thumbnail.jpg">
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
 
 <!-- ════════════════════════════════════════════
@@ -35,40 +35,41 @@
      2. 프로젝트 생성 → 웹 앱 추가 (firebaseConfig 복사)
      3. 빌드 → Realtime Database → 데이터베이스 만들기
      4. 규칙(Rules) 탭 → 아래 규칙으로 교체 후 게시:
-        {
-          "rules": {
-            ".read": true,
-            ".write": true
-          }
-        }
-     5. 아래 firebaseConfig의 값을 본인 것으로 교체
-        ※ databaseURL은 Realtime Database 콘솔에서 확인
-           (예: https://프로젝트명-default-rtdb.asia-southeast1.firebasedatabase.app)
+        { "rules": { ".read": true, ".write": true } }
+     5. 아래 FIREBASE_CONFIG 값을 본인 것으로 교체
+        ※ databaseURL 필수!
+           예: https://프로젝트명-default-rtdb.asia-southeast1.firebasedatabase.app
      ════════════════════════════════════════════ -->
-<script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import {
-    getDatabase, ref, set, get, remove, onValue, update
-  } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
 
-  const firebaseConfig = {
+<!-- Firebase SDK (UMD - 모듈 방식 아님, 타이밍 문제 없음) -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script>
+// ════════════════════════════════════════════
+// 🔥 여기만 수정하세요 (Firebase 설정)
+// ════════════════════════════════════════════
+const FIREBASE_CONFIG = {
     apiKey: "AIzaSyDxmr-npEJErZ5eFwDhl2Styqu44z-bgis",
     authDomain: "aby-ready-b774e.firebaseapp.com",
     projectId: "baby-ready-b774e",
     databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.asia-southeast1.firebasedatabase.app",
     appId: "1:544468629992:web:775e763f03cdd608bd0c5d"
-  };
+};
+// ════════════════════════════════════════════
 
+const IS_FB_CONFIGURED = FIREBASE_CONFIG.apiKey !== "YOUR_API_KEY" &&
+                         FIREBASE_CONFIG.databaseURL.indexOf("YOUR_PROJECT") === -1;
+
+let _firebaseDB = null;
+if (IS_FB_CONFIGURED) {
   try {
-    if (firebaseConfig.apiKey !== "YOUR_API_KEY") {
-      const app = initializeApp(firebaseConfig);
-      const db = getDatabase(app);
-      window._db = db;
-      window._rtdb = { ref, set, get, remove, onValue, update };
-    }
-  } catch(e) { console.warn("Firebase init error:", e); }
-  window._fbReady = true;
-  window.dispatchEvent(new Event('fbReady'));
+    firebase.initializeApp(FIREBASE_CONFIG);
+    _firebaseDB = firebase.database();
+  } catch(e) {
+    console.warn("Firebase 초기화 실패:", e);
+    _firebaseDB = null;
+  }
+}
 </script>
 
 <style>
@@ -1245,7 +1246,7 @@ body.has-dday { --dday-h: 86px; }
   <button class="edit-del-btn" onclick="deleteFromEdit()">🗑 이 항목 삭제</button>
 </div>
 
-<script defer>
+<script>
 // ═══════════════════════════════════════
 // DATA - 실제 엑셀 파일 기반
 // ═══════════════════════════════════════
@@ -1371,32 +1372,24 @@ const CAT_META = {
 // ═══════════════════════════════════════
 let items = [];
 let currentCatFilter = 'all';
-let db, rtdb;
-const ITEMS_PATH  = 'babyItems';
-const META_PATH   = 'appMeta';
+const ITEMS_PATH = 'babyItems';
+const META_PATH  = 'appMeta';
 let saveTimer = null;
-
-// D-day 상태
-let ddayDate = null;
-
-// 커스텀 카테고리
+let ddayDate   = null;
 let customCats = [];
 
 const BUILTIN_CATS = [
   '의류/손수건','수유용품','배변용품','수면용품','목욕용품',
   '외출/이동용품','생활/가전용품','세탁용품','약국/위생용품','놀이용품','해야할일'
 ];
-
 const EMOJI_LIST = ['👶','🍼','🧸','👕','🛏','🛁','🚗','💊','🧷','🏠','🧺','📌',
   '🌸','⭐','💝','🎀','🌈','🦋','🎁','📦','🍭','🌺','💫','🎵','🏥','🛒','🧴','🪄','🎪','🌙'];
-
 let selectedEmoji = '📦';
 
 function getAllCats() {
   const custom = customCats.map(c => c.name);
   return [...BUILTIN_CATS, ...custom.filter(n => !BUILTIN_CATS.includes(n))];
 }
-
 function getCatMeta(catName) {
   const builtin = CAT_META[catName];
   if (builtin) return builtin;
@@ -1404,29 +1397,21 @@ function getCatMeta(catName) {
   if (custom) return { icon: custom.icon, color: '#C4B5FD' };
   return { icon: '📦', color: '#E5E7EB' };
 }
-
-// ═══════════════════════════════════════
-// FIREBASE REALTIME DATABASE
-// ═══════════════════════════════════════
-
-// RTDB의 객체를 배열로 변환 (key → id)
 function rtdbToArray(obj) {
   if (!obj) return [];
   return Object.entries(obj).map(([id, data]) => ({ id, ...data }));
 }
+function deepCopy(x) { return JSON.parse(JSON.stringify(x)); }
+
+// ═══════════════════════════════════════
+// FIREBASE COMPAT SDK (타이밍 문제 없음)
+// ═══════════════════════════════════════
+const DB = _firebaseDB; // head에서 초기화된 DB
 
 async function initApp() {
-  // Firebase 모듈 로딩 대기 (최대 2초)
-  await new Promise(r => {
-    if (window._fbReady) { r(); return; }
-    window.addEventListener('fbReady', r, { once: true });
-    setTimeout(r, 2000);
-  });
-
   try {
-    if (window._db) {
-      db = window._db;
-      rtdb = window._rtdb;
+    if (DB) {
+      // Firebase 모드
       document.getElementById('fb-pill').textContent = '● Firebase ✓';
       document.getElementById('fb-pill').className = 'fb-pill ok';
       document.getElementById('fb-status-text').textContent = 'Realtime DB 연결됨 🟢';
@@ -1435,13 +1420,13 @@ async function initApp() {
       await loadFromFirebase();
 
       // 실시간 동기화 — items
-      rtdb.onValue(rtdb.ref(db, ITEMS_PATH), snap => {
+      DB.ref(ITEMS_PATH).on('value', snap => {
         items = rtdbToArray(snap.val());
         renderAll();
       });
 
       // 실시간 동기화 — meta
-      rtdb.onValue(rtdb.ref(db, META_PATH), snap => {
+      DB.ref(META_PATH).on('value', snap => {
         const val = snap.val() || {};
         ddayDate   = val.ddayDate   || null;
         customCats = val.customCats || [];
@@ -1453,34 +1438,33 @@ async function initApp() {
       });
 
     } else {
-      // 로컬 모드 (Firebase 미설정 or 로드 실패)
+      // 로컬 모드
       document.getElementById('fb-pill').textContent = '● 로컬모드';
       document.getElementById('fb-status-text').textContent = 'Firebase 미설정 (로컬 저장)';
-      const savedMeta = localStorage.getItem('appMeta');
-      if (savedMeta) {
-        try {
+      try {
+        const savedMeta = localStorage.getItem('appMeta');
+        if (savedMeta) {
           const meta = JSON.parse(savedMeta);
           ddayDate   = meta.ddayDate   || null;
           customCats = meta.customCats || [];
-        } catch(e) {}
-      }
-      const saved = localStorage.getItem('babyItems');
-      try { items = saved ? JSON.parse(saved) : deepCopy(DEFAULT_DATA); }
-      catch(e) { items = deepCopy(DEFAULT_DATA); }
+        }
+      } catch(e) {}
+      try {
+        const saved = localStorage.getItem('babyItems');
+        items = saved ? JSON.parse(saved) : deepCopy(DEFAULT_DATA);
+      } catch(e) { items = deepCopy(DEFAULT_DATA); }
       renderAll();
     }
   } catch(e) {
-    // 어떤 에러가 나도 앱은 로컬 모드로 반드시 시작
-    console.warn('initApp error, falling back to local mode:', e);
+    console.warn('initApp error:', e);
     document.getElementById('fb-pill').textContent = '● 오류(로컬)';
-    document.getElementById('fb-status-text').textContent = '연결 오류 — 로컬 저장 중';
-    const saved = localStorage.getItem('babyItems');
-    try { items = saved ? JSON.parse(saved) : deepCopy(DEFAULT_DATA); }
-    catch(e2) { items = deepCopy(DEFAULT_DATA); }
+    try {
+      const saved = localStorage.getItem('babyItems');
+      items = saved ? JSON.parse(saved) : deepCopy(DEFAULT_DATA);
+    } catch(e2) { items = deepCopy(DEFAULT_DATA); }
     renderAll();
   }
 
-  // 여기까지 오면 무조건 스플래시 제거
   updateDdayBanner();
   buildEmojiGrid();
   document.getElementById('fab').style.display = 'flex';
@@ -1490,36 +1474,33 @@ async function initApp() {
 function hideSplash() {
   const s = document.getElementById('splash');
   if (!s) return;
-  s.style.opacity = '0';
   s.style.transition = 'opacity 0.35s';
-  setTimeout(() => { s.style.display = 'none'; }, 380);
+  s.style.opacity = '0';
+  setTimeout(() => { s.style.display = 'none'; }, 400);
 }
 
-// ── Meta 로드 (초기 1회) ──
 async function loadMeta() {
-  if (!db) return;
+  if (!DB) return;
   try {
-    const snap = await rtdb.get(rtdb.ref(db, META_PATH));
+    const snap = await DB.ref(META_PATH).once('value');
     const val  = snap.val() || {};
     ddayDate   = val.ddayDate   || null;
     customCats = val.customCats || [];
-  } catch(e) { console.warn('loadMeta error', e); }
+  } catch(e) { console.warn('loadMeta:', e); }
 }
 
-// ── Meta 저장 ──
 async function saveMeta() {
   const payload = { ddayDate: ddayDate || null, customCats };
-  if (db) {
-    await rtdb.set(rtdb.ref(db, META_PATH), payload);
+  if (DB) {
+    await DB.ref(META_PATH).set(payload);
   } else {
     localStorage.setItem('appMeta', JSON.stringify(payload));
   }
 }
 
-// ── 초기 데이터 로드 ──
 async function loadFromFirebase() {
   try {
-    const snap = await rtdb.get(rtdb.ref(db, ITEMS_PATH));
+    const snap = await DB.ref(ITEMS_PATH).once('value');
     if (!snap.exists()) {
       items = deepCopy(DEFAULT_DATA);
       await bulkSave();
@@ -1527,44 +1508,39 @@ async function loadFromFirebase() {
       items = rtdbToArray(snap.val());
     }
   } catch(e) {
-    console.warn('loadFromFirebase error:', e);
-    const saved = localStorage.getItem('babyItems');
-    items = saved ? JSON.parse(saved) : deepCopy(DEFAULT_DATA);
+    console.warn('loadFromFirebase:', e);
+    try { items = JSON.parse(localStorage.getItem('babyItems')) || deepCopy(DEFAULT_DATA); }
+    catch(e2) { items = deepCopy(DEFAULT_DATA); }
   }
   renderAll();
 }
 
-// ── 단일 항목 저장 ──
 async function saveItem(item) {
-  if (db) {
+  if (DB) {
     const { id, ...data } = item;
-    await rtdb.set(rtdb.ref(db, `${ITEMS_PATH}/${id}`), data);
+    await DB.ref(`${ITEMS_PATH}/${id}`).set(data);
   } else {
     localStorage.setItem('babyItems', JSON.stringify(items));
   }
 }
 
-// ── 단일 항목 삭제 ──
 async function removeItem(id) {
   items = items.filter(i => i.id !== id);
-  if (db) {
-    await rtdb.remove(rtdb.ref(db, `${ITEMS_PATH}/${id}`));
+  if (DB) {
+    await DB.ref(`${ITEMS_PATH}/${id}`).remove();
   } else {
     localStorage.setItem('babyItems', JSON.stringify(items));
     renderAll();
   }
 }
 
-// ── 전체 저장 (초기화용) ──
 async function bulkSave() {
-  if (db) {
+  if (DB) {
     const obj = {};
     items.forEach(({ id, ...data }) => { obj[id] = data; });
-    await rtdb.set(rtdb.ref(db, ITEMS_PATH), obj);
+    await DB.ref(ITEMS_PATH).set(obj);
   }
 }
-
-function deepCopy(x) { return JSON.parse(JSON.stringify(x)); }
 
 // ═══════════════════════════════════════
 // NAVIGATION
@@ -2066,12 +2042,8 @@ function showToast(msg) {
 // ═══════════════════════════════════════
 // INIT
 // ═══════════════════════════════════════
-// DOM이 준비된 후 앱 시작 (GitHub Pages 타이밍 문제 방지)
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initApp);
-} else {
-  initApp();
-}
+// 앱 시작 (스크립트가 body 끝에 위치하므로 DOM은 이미 준비됨)
+initApp();
 </script>
 </body>
 </html>
